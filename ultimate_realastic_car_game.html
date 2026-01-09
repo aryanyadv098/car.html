@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Realistic Car Racing</title>
+
+<style>
+body{margin:0;overflow:hidden;background:#000;font-family:Arial}
+#game{width:100%;height:100vh;position:relative;overflow:hidden}
+#bg{
+    position:absolute;width:100%;height:100%;
+    background:linear-gradient(#0a0a1a,#111);
+}
+#road{
+    position:absolute;width:100%;height:100%;
+    background:#2b2b2b;
+}
+.line{
+    position:absolute;width:6px;height:60px;
+    background:#ccc;left:50%;
+    animation:move 1s linear infinite;
+}
+@keyframes move{from{top:-80px}to{top:100vh}}
+
+#car{
+    width:55px;height:105px;
+    background:linear-gradient(#ff3b3b,#8b0000);
+    position:absolute;bottom:25px;
+    border-radius:16px;
+    box-shadow:0 20px 30px rgba(0,0,0,0.7);
+}
+.enemy{
+    width:55px;height:105px;
+    background:linear-gradient(#ffd000,#ff9800);
+    position:absolute;top:-130px;
+    border-radius:16px;
+    box-shadow:0 15px 25px rgba(0,0,0,0.6);
+}
+.rain{
+    position:absolute;width:2px;height:15px;
+    background:rgba(255,255,255,0.4);
+}
+#ui{
+    position:absolute;top:10px;left:10px;
+    color:#fff;font-size:14px;z-index:5;
+}
+.btn{
+    position:absolute;bottom:20px;width:45%;height:70px;
+    background:rgba(255,255,255,0.06);
+    color:#fff;font-size:30px;
+    text-align:center;line-height:70px;
+    border-radius:20px;z-index:5;
+}
+#left{left:10px} #right{right:10px}
+#pause{
+    position:absolute;top:10px;right:10px;
+    background:#000;color:#fff;
+    padding:8px 14px;border-radius:10px;z-index:5;
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+    <div id="bg"></div>
+    <div id="road"></div>
+
+    <div id="ui">
+        Speed: <span id="spd">0</span><br>
+        Score: <span id="score">0</span><br>
+        Coins: <span id="coins">0</span>
+    </div>
+
+    <div id="pause">⏸</div>
+    <div id="car"></div>
+
+    <div id="left" class="btn">◀</div>
+    <div id="right" class="btn">▶</div>
+</div>
+
+<audio id="engine" loop>
+ <source src="https://assets.mixkit.co/sfx/preview/mixkit-car-engine-loop-1092.mp3">
+</audio>
+<audio id="crash">
+ <source src="https://assets.mixkit.co/sfx/preview/mixkit-car-crash-1566.mp3">
+</audio>
+
+<script>
+let game=document.getElementById("game");
+let car=document.getElementById("car");
+let spdEl=spd, scoreEl=score, coinEl=coins;
+let engine=document.getElementById("engine");
+let crash=document.getElementById("crash");
+
+let lanes=[innerWidth*0.25,innerWidth*0.48,innerWidth*0.71];
+let carX=lanes[1], targetX=carX;
+let speed=3, score=0, coins=0, paused=false;
+
+engine.play();
+
+// smooth steering
+function animate(){
+    if(!paused){
+        carX+=(targetX-carX)*0.12;
+        car.style.left=carX+"px";
+    }
+    requestAnimationFrame(animate);
+}
+animate();
+
+// touch steering
+left.ontouchstart=()=>targetX=lanes[Math.max(0,lanes.indexOf(targetX)-1)];
+right.ontouchstart=()=>targetX=lanes[Math.min(2,lanes.indexOf(targetX)+1)];
+
+// tilt steering
+window.addEventListener("deviceorientation",e=>{
+    if(e.gamma>10) targetX=lanes[2];
+    else if(e.gamma<-10) targetX=lanes[0];
+});
+
+// road lines
+setInterval(()=>{
+ let l=document.createElement("div");
+ l.className="line";game.appendChild(l);
+ setTimeout(()=>l.remove(),1000);
+},250);
+
+// rain
+setInterval(()=>{
+ let r=document.createElement("div");
+ r.className="rain";
+ r.style.left=Math.random()*innerWidth+"px";
+ r.style.top="-20px";
+ game.appendChild(r);
+ let y=-20;
+ let m=setInterval(()=>{
+   y+=speed*2; r.style.top=y+"px";
+   if(y>innerHeight){clearInterval(m);r.remove();}
+ },20);
+},80);
+
+// enemies
+function enemy(){
+ if(paused) return;
+ let e=document.createElement("div");
+ e.className="enemy";
+ e.style.left=lanes[Math.floor(Math.random()*3)]+"px";
+ game.appendChild(e);
+ let y=-130;
+ let es=speed+Math.random()*2;
+ let m=setInterval(()=>{
+  if(paused) return;
+  y+=es; e.style.top=y+"px";
+  let c=car.getBoundingClientRect();
+  let r=e.getBoundingClientRect();
+  if(r.bottom>c.top&&r.top<c.bottom&&r.left<c.right&&r.right>c.left){
+    engine.pause(); crash.play();
+    alert("Crash!\nScore: "+score+"\nCoins: "+coins);
+    location.reload();
+  }
+  if(y>innerHeight){
+    clearInterval(m); e.remove();
+    score++; speed+=0.05;
+    scoreEl.innerText=score;
+    spdEl.innerText=speed.toFixed(1);
+  }
+ },20);
+}
+setInterval(enemy,1200);
+
+// pause
+pause.onclick=()=>{
+ paused=!paused;
+ pause.innerText=paused?"▶":"⏸";
+ paused?engine.pause():engine.play();
+};
+</script>
+</body>
+</html>
